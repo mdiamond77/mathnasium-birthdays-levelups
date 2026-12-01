@@ -2,7 +2,10 @@ name: Monthly Birthdays & Level Ups
 
 on:
   schedule:
-    - cron: "0 15 1 * *"   # 1st of month, 11am ET (3pm UTC)
+    # Last day of month, 3pm UTC (10am EST / 11am EDT). Cron has no "last day",
+    # so it fires on the 28th-31st and the first step skips unless tomorrow is the 1st.
+    # Reports cover NEXT month (main.py defaults to the month of tomorrow).
+    - cron: "0 15 28-31 * *"
   workflow_dispatch:         # manual trigger for testing
 
 jobs:
@@ -12,18 +15,32 @@ jobs:
       contents: write
 
     steps:
+      - name: Check last day of month
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u -d tomorrow +%d)" = "01" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the last day of the month - skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.guard.outputs.run == 'true'
 
       - uses: actions/setup-python@v7
+        if: steps.guard.outputs.run == 'true'
         with:
           python-version: "3.11"
 
       - name: Install dependencies
+        if: steps.guard.outputs.run == 'true'
         run: |
           pip install -r requirements.txt
           playwright install chromium
 
       - name: Run automation
+        if: steps.guard.outputs.run == 'true'
         env:
           RADIUS_USERNAME: ${{ secrets.RADIUS_USERNAME }}
           RADIUS_PASSWORD: ${{ secrets.RADIUS_PASSWORD }}
@@ -32,6 +49,7 @@ jobs:
         run: python main.py
 
       - name: Commit run log
+        if: steps.guard.outputs.run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

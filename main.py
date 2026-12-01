@@ -1,6 +1,6 @@
 import argparse
 import traceback
-from datetime import date
+from datetime import date, timedelta
 
 from download import download_reports
 from process import process
@@ -19,8 +19,10 @@ def main():
     parser = argparse.ArgumentParser(description="Run Birthdays & Level Ups automation.")
     parser.add_argument(
         "--month",
-        default=date.today().strftime("%Y-%m"),
-        help="Month to process in YYYY-MM format (default: current month)",
+        # Month of tomorrow: on the last day of a month this is next month
+        # (the scheduled run), any other day it is the current month.
+        default=(date.today() + timedelta(days=1)).strftime("%Y-%m"),
+        help="Month to process in YYYY-MM format (default: month of tomorrow)",
     )
     args = parser.parse_args()
     month_str = args.month
